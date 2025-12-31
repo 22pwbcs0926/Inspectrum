@@ -1,0 +1,168 @@
+openapi: 3.1.0
+info:
+  title: Inspectrum API
+  version: 1.0.0
+  description: |
+    The Inspectrum API lets you classify text across custom dimensions.
+    Authentication is required for all requests using an API key passed as a Bearer token.
+servers:
+  - url: https://inspectrum-backend-273ac3c9958e.herokuapp.com/api
+security:
+  - bearerAuth: []
+paths:
+  /custom/{url_path}/query:
+    post:
+      summary: Classify text across dimensions
+      description: Submit a query to classify it against your linked dimensions.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: url_path
+          in: path
+          required: true
+          description: Unique identifier of your API endpoint (provided when you create a custom API).
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - query
+              properties:
+                query:
+                  type: string
+                  description: The input text to classify.
+                  example: "The product was great but shipping was slow."
+                topN:
+                  type: integer
+                  description: Number of top results to return.
+                  default: 10
+                  example: 5
+                centroidTopK:
+                  type: integer
+                  description: Number of centroid clusters to consider.
+                  default: 3
+                  example: 3
+                exampleTopK:
+                  type: integer
+                  description: Number of examples to retrieve for scoring.
+                  default: 100
+                  example: 50
+                margin:
+                  type: number
+                  format: float
+                  description: Similarity margin threshold.
+                  default: 0.03
+                  example: 0.05
+                strictnessShift:
+                  type: integer
+                  description: Adjust classification strictness.
+                  default: 0
+                  example: 1
+                useLLM:
+                  type: boolean
+                  description: Whether to use an LLM for final decision-making.
+                  default: false
+                  example: true
+      responses:
+        '200':
+          description: Successful classification
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  query:
+                    type: string
+                    example: "The product was great but shipping was slow."
+                  bestDimension:
+                    type: string
+                    example: "Customer Satisfaction"
+                  bestScale:
+                    type: string
+                    example: "7/10"
+                  decision:
+                    type: object
+                    description: High-level classification decision (may be empty).
+                    example: {}
+                  examples:
+                    type: array
+                    description: Example texts supporting the classification.
+                    items:
+                      type: string
+                    example:
+                      - "I'm very happy with the service."
+                      - "Good experience overall."
+                  dimensionResults:
+                    type: array
+                    description: Per-dimension analysis with masked IDs.
+                    items:
+                      type: object
+                      properties:
+                        dimension:
+                          type: string
+                          example: "Customer Sentiment"
+                        scale:
+                          type: string
+                          example: "5/10"
+                        score:
+                          type: number
+                          format: float
+                          example: 0.84
+                        cluster_id:
+                          type: string
+                          example: "****"
+                        centroid_id:
+                          type: string
+                          example: "****"
+                        explanation:
+                          type: string
+                          example: "Query was close to neutral sentiment examples."
+        '400':
+          description: Bad Request (e.g., no query or no dimensions linked)
+          content:
+            application/json:
+              example:
+                error: "No dimensions linked to this API"
+        '401':
+          description: Unauthorized (missing or invalid API key)
+          content:
+            application/json:
+              example:
+                error: "Unauthorized"
+        '403':
+          description: Forbidden (API does not belong to the authenticated user)
+          content:
+            application/json:
+              example:
+                error: "Forbidden"
+        '404':
+          description: API not found
+          content:
+            application/json:
+              example:
+                error: "API not found"
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              example:
+                error: "query is required"
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              example:
+                error: "Internal server error"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: APIKey
